@@ -106,7 +106,7 @@ Left out on purpose: PM2.5 and VOC/NOx accuracy (no reference instrument availab
     - **How**: 9 of 10 **Measurements**, no formaldehyde sensor; onboard LED instead of a screen
 - **G5** Learn embedded Rust  _W:6_
   - **F12** First **Snapshot** in ≤ 3 weekends
-    - **How**: Rust `std` on ESP-IDF ([ADR 0001](./docs/adr/0001-rust-std-on-esp-idf.md)); community driver crates for the sensors (`scd4x`, `sen5x-rs`, a BMP280 crate); secrets compiled in from `cfg/<monitor>.toml` (`toml-cfg`)
+    - **How**: Rust `std` on ESP-IDF ([ADR 0001](./docs/adr/0001-rust-std-on-esp-idf.md)); community driver crates for the sensors (`scd4x`, `sen5x-rs`, a BMP280 crate); secrets baked in at build time from `firmware/monitors/<monitor>.env`
       - **Component**: `firmware/` Cargo project
 
 ## 5. House — Goals × Functions

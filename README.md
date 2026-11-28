@@ -2,6 +2,20 @@
 
 A DIY indoor air-quality monitor built on an ESP32, an open, self-hosted alternative to commercial "10-in-1" monitors.
 
+## Develop
+
+```bash
+just test                 # domain crate tests (host)
+just fw::build salon      # firmware for the Monitor "salon" (bakes firmware/monitors/salon.env)
+just fw::flash salon      # USB flash onto the OTA layout, then serial monitor
+just fw::monitor          # serial monitor only
+just sub                  # watch airpo/# on the broker (needs .env, see .env.example)
+```
+
+Firmware toolchain: Rust nightly with `rust-src` (from `firmware/rust-toolchain.toml`),
+`cargo install ldproxy espflash`, and Python 3 with `venv` for ESP-IDF (fetched on the
+first build). If bindgen cannot find libclang, run `espup install --targets esp32c6`.
+
 <!-- docs:start -->
 ## Documentation
 
