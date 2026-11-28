@@ -20,8 +20,43 @@ Parts for one **Monitor**. See [CONTEXT.md](../CONTEXT.md) for the domain terms.
 
 ## Wiring
 
-- **Shared I²C bus** on SDA = GPIO6, SCL = GPIO7: SCD41 at `0x62`, SEN55 at `0x69`, BMP280 at `0x76`. No address conflicts, so one SDA/SCL pair serves all three.
-- **SEN55 power**: VDD must be 5 V, so take it from the board's 5V/VBUS pin, not 3V3. Its I²C lines work at 3.3 V. Tie SEL to GND to select I²C mode.
+One shared I²C bus on SDA = GPIO6, SCL = GPIO7: SCD41 at `0x62`, SEN55 at `0x69`, BMP280 at `0x76`. No address conflicts.
+
+```
+ESP32-C6-DevKitC-1      SCD41 (0x62)   BMP280 (0x76)   SEN55 (0x69), JST-GH 6-pin
+------------------      ------------   -------------   --------------------------
+5V  ─────────────────────────────────────────────────── 1 VDD
+3V3 ──────────────────── VIN ───────── VIN
+GND ──────────────────── GND ───────── GND ──────────── 2 GND, 5 SEL
+GPIO6 (SDA) ──────────── SDA ───────── SDA ──────────── 3 SDA
+GPIO7 (SCL) ──────────── SCL ───────── SCL ──────────── 4 SCL
+                                       SDO → GND        6 NC
+GPIO8: onboard WS2812 (Status), nothing to wire
+```
+
+- **Only the SEN55 VDD takes 5 V.** ESP32 GPIOs are not 5 V tolerant, and breakouts tie their pull-ups to VIN: feed the SCD41 and BMP280 from 3V3. The SEN55 I²C lines run at 3.3 V.
+- **SEL to GND** selects I²C on the SEN55.
+- **SDO to GND** puts the BMP280 at `0x76`; many modules default to `0x77`.
+- **Pull-ups**: the SCD41 and BMP280 breakouts usually carry 10 kΩ each, about 5 kΩ in parallel, enough at 100 kHz. Unpowered, measure SDA→3V3 and SCL→3V3: 2–10 kΩ is fine; open circuit means fit the two 4.7 kΩ.
+- **SEN55 cable colours vary by supplier.** Check pin 1 against the Sensirion datasheet before power-up: reversed supply kills the sensor.
+
+## Breadboard bring-up
+
+The DevKitC-1 covers almost a whole breadboard: use two side by side, or female-to-female jumpers. The firmware logs an I²C scan at every boot (`I2C scan: [...]`, then a warning for each missing chip); read it with `just fw::monitor`.
+
+1. Power and GND only, no sensors: 5V and 3V3 measure right.
+2. BMP280 and SCD41: the scan lists `0x62` and `0x76`.
+3. SEN55: the scan adds `0x69`, the fan spins.
+4. All three, Wi-Fi up: **Snapshots** arrive on `just sub`.
+
+## Carrier PCB
+
+The PCB carries the DevKit rather than an ESP32 module, so the board stays removable and flashes over USB.
+
+- Female headers for the DevKitC-1.
+- JST-GH 6-pin socket (SM06B-GHS-TB) for the SEN55, with 47–100 µF on its 5 V next to the socket: the fan draws current in bursts.
+- JST-SH 4-pin (Qwiic/STEMMA QT) sockets for the SCD41 and BMP280, so they sit on a short cable away from the heat sources (see Enclosure).
+- Footprints for the two 4.7 kΩ pull-ups, fitted only if bring-up step 2 shows none.
 
 ## Enclosure
 
