@@ -1,7 +1,7 @@
 //! Publishing Snapshots to the broker (ADR 0002).
 //!
-//! Learning slice: this module is yours to write. For now `publish` only logs
-//! the Snapshot JSON to the serial console. Rungs, one at a time:
+//! Learning slice, yours to write. For now `publish` only logs the Snapshot
+//! JSON to the serial console. Rungs, one at a time:
 //!
 //! 1. `EspMqttClient::new` with `config::MQTT_URL`, user and password, and
 //!    the TLS certificate bundle (`crt_bundle_attach`) so `mqtts://` works.
@@ -15,19 +15,21 @@
 //! 5. Commands: subscribe to `domain::topic::commands(name)`.
 
 use anyhow::Result;
-use domain::Snapshot;
+use domain::{PublishError, Snapshot, SnapshotPublisher};
 
-pub struct Publisher {
+pub struct MqttPublisher {
     monitor_name: &'static str,
 }
 
-impl Publisher {
+impl MqttPublisher {
     pub fn connect(monitor_name: &'static str) -> Result<Self> {
         log::warn!("mqtt: not wired yet (firmware/src/mqtt.rs), Snapshots go to the log");
         Ok(Self { monitor_name })
     }
+}
 
-    pub fn publish(&mut self, snapshot: &Snapshot) -> Result<()> {
+impl SnapshotPublisher for MqttPublisher {
+    fn publish(&mut self, snapshot: &Snapshot) -> Result<(), PublishError> {
         log::info!(
             "{} {}",
             domain::topic::snapshot(self.monitor_name),

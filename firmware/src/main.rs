@@ -1,27 +1,29 @@
+//! Composition root: builds the board, joins the network, and runs
+//! `app::Monitor` every `app::TICK_SECS`.
+
+mod board;
 mod config;
 mod led;
 mod mqtt;
 mod ota;
-mod sensors;
 mod wifi;
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
-use domain::{SnapshotWindow, StatusTracker, WarmUp};
+use app::{Moment, Monitor, SNAPSHOT_INTERVAL_SECS, Sensors, TICK_SECS};
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::delay::FreeRtos;
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::log::EspLogger;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use esp_idf_svc::sntp::{EspSntp, SyncStatus};
+use hal::light::{Colour, IndicatorLight};
 
-use led::Led;
+use board::Board;
 
-/// Sensor read and LED refresh period (F1: LED follows the Status within 10 s).
-const TICK: Duration = Duration::from_secs(5);
-/// F2.
-const SNAPSHOT_INTERVAL: Duration = Duration::from_secs(60);
+const BOOTING: Colour = Colour::rgb(0, 0, 24);
+const NETWORK_DOWN: Colour = Colour::rgb(24, 0, 24);
 const SNTP_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn main() {
@@ -42,59 +44,42 @@ fn main() {
 
 fn run() -> Result<()> {
     config::check()?;
-    let p = Peripherals::take()?;
     let sysloop = EspSystemEventLoop::take()?;
     let nvs = EspDefaultNvsPartition::take()?;
+    let mut board = Board::new(Peripherals::take()?)?;
+    let _ = board.light.show(BOOTING);
 
-    let mut led = Led::new(p.rmt.channel0, p.pins.gpio8)?;
-    led.show(led::BOOTING)?;
-
-    let mut sensors = sensors::Sensors::new(p.i2c0, p.pins.gpio6, p.pins.gpio7)?;
-    let mut wifi = match wifi::connect(p.modem, sysloop, nvs) {
+    let mut wifi = match wifi::connect(board.modem, sysloop, nvs) {
         Ok(w) => w,
         Err(e) => {
-            let _ = led.show(led::ERROR);
+            let _ = board.light.show(NETWORK_DOWN);
             return Err(e);
         }
     };
     let _sntp = sync_clock()?;
-    let mut publisher = mqtt::Publisher::connect(config::MONITOR_NAME)?;
+    let publisher = mqtt::MqttPublisher::connect(config::MONITOR_NAME)?;
     ota::mark_running_firmware_valid();
 
+    let sensors = Sensors {
+        co2: board.co2,
+        air: board.air,
+        barometer: board.barometer,
+    };
+    let mut monitor = Monitor::new(sensors, board.light, publisher);
     let boot = Instant::now();
-    let mut window = SnapshotWindow::new();
-    let mut tracker = StatusTracker::new();
-    let mut last_snapshot = Instant::now();
+    let mut last_wifi_check = 0;
 
     loop {
-        let warm_up = WarmUp {
-            uptime_secs: boot.elapsed().as_secs(),
-        };
-        match sensors.read() {
-            Ok(samples) => {
-                for (m, v) in samples {
-                    window.add(m, v);
-                    if warm_up.is_warm(m) {
-                        tracker.update(m, v);
-                    }
-                }
-            }
-            Err(e) => log::warn!("sensor read failed: {e:#}"),
-        }
-        if let Err(e) = led.show(led::status_colour(tracker.status())) {
-            log::warn!("LED: {e:#}");
-        }
-
-        if last_snapshot.elapsed() >= SNAPSHOT_INTERVAL {
-            last_snapshot = Instant::now();
+        let uptime_secs = boot.elapsed().as_secs();
+        if uptime_secs - last_wifi_check >= SNAPSHOT_INTERVAL_SECS {
+            last_wifi_check = uptime_secs;
             wifi::ensure_connected(&mut wifi);
-            let snapshot = window.close(unix_now(), warm_up, tracker.status());
-            if let Err(e) = publisher.publish(&snapshot) {
-                log::warn!("publish failed: {e:#}");
-            }
         }
-
-        FreeRtos::delay_ms(TICK.as_millis() as u32);
+        monitor.tick(Moment {
+            uptime_secs,
+            unix_secs: unix_now(),
+        });
+        FreeRtos::delay_ms((TICK_SECS * 1000) as u32);
     }
 }
 
@@ -104,9 +89,7 @@ fn sync_clock() -> Result<EspSntp<'static>> {
     let start = Instant::now();
     while sntp.get_sync_status() != SyncStatus::Completed {
         if start.elapsed() > SNTP_TIMEOUT {
-            log::warn!(
-                "SNTP not synced after {SNTP_TIMEOUT:?}; timestamps will be wrong until it is"
-            );
+            log::warn!("SNTP not synced after {SNTP_TIMEOUT:?}; timestamps are wrong until it is");
             break;
         }
         FreeRtos::delay_ms(250);

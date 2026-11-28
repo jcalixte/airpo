@@ -33,7 +33,10 @@ opt-level = "z"
 [dependencies]
 anyhow = "1"
 log = "0.4"
+app = { path = "../app" }
 domain = { path = "../domain" }
+drivers = { path = "../drivers" }
+hal = { path = "../hal" }
 esp-idf-svc = "0.54"
 # Same version esp-idf-svc pulls in; named only to turn on the legacy RMT
 # driver, which has a ready WS2812 recipe (the new API needs a custom encoder).
