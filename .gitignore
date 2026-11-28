@@ -1,0 +1,9 @@
+# Per-Monitor secrets (Wi-Fi, MQTT credentials)
+cfg/*.toml
+!cfg/example.toml
+# Broker secrets
+broker/passwd
+broker/*.env
+# Rust / ESP-IDF build output
+target/
+.embuild/
