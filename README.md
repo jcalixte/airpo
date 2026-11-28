@@ -21,6 +21,7 @@ first build). If bindgen cannot find libclang, run `espup install --targets esp3
 
 - [CONTEXT.md](./CONTEXT.md): ubiquitous language (Monitor, Snapshot, Status…)
 - [DESIGN.md](./DESIGN.md): v1 goal-driven design (QFD)
+- [broker/README.md](./broker/README.md): deploying the MQTT broker on Coolify
 - [docs/BOM.md](./docs/BOM.md): parts and wiring for one Monitor
 - [ADR 0001: Rust `std` on ESP-IDF, not bare-metal `no_std`](./docs/adr/0001-rust-std-on-esp-idf.md)
 - [ADR 0002: self-hosted MQTT broker, one JSON message per Snapshot](./docs/adr/0002-self-hosted-mqtt-json-snapshots.md)

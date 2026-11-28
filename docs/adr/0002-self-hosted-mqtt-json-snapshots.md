@@ -10,7 +10,8 @@ Each **Monitor** publishes its **Snapshots** to a self-hosted Mosquitto broker o
 
 ## Consequences
 
-- The broker is reachable from the internet, so TLS and per-client ACLs are mandatory: a **Monitor** may only write under `airpo/<its monitor name>/` and only read its own **Commands**.
+- The broker is reachable from the internet, so TLS and per-client ACLs are mandatory: a **Monitor** may only write under `airpo/<its monitor name>/` and only read its own **Commands**. A **Monitor**'s MQTT username is its **Monitor name**, so one ACL pattern covers every **Monitor**.
+- Coolify's Traefik terminates TLS on `:8883` (`mqtts` entrypoint, Let's Encrypt) and forwards plain MQTT to Mosquitto on the internal network.
 - `airpo/<monitor name>/availability` is the MQTT Last Will (`online` / `offline`).
 - **Commands** (including OTA) arrive on `airpo/<monitor name>/command/#`, writable only by the backend and the owner.
 - While the internet is down, a **Monitor** can't publish; buffering is deferred.

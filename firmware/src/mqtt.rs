@@ -5,6 +5,8 @@
 //!
 //! 1. `EspMqttClient::new` with `config::MQTT_URL`, user and password, and
 //!    the TLS certificate bundle (`crt_bundle_attach`) so `mqtts://` works.
+//!    Keep-alive at 30 s: Traefik, which terminates TLS in front of the
+//!    broker, may drop a TCP connection that stays silent too long.
 //! 2. Publish `snapshot.to_json()` on `domain::topic::snapshot(name)`, QoS 1.
 //! 3. Last Will: `offline` on `domain::topic::availability(name)`, retained;
 //!    publish `online` (retained) once connected.
