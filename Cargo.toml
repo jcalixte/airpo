@@ -3,10 +3,10 @@
 #
 # `firmware` stays OUT of this workspace: it builds for
 # `riscv32imac-esp-espidf` with nightly `build-std` (see
-# firmware/.cargo/config.toml) and depends on `domain` by path.
+# firmware/.cargo/config.toml) and depends on these crates by path.
 [workspace]
 resolver = "2"
-members = ["domain"]
+members = ["domain", "hal", "drivers", "app"]
 exclude = ["firmware"]
 
 [workspace.package]
