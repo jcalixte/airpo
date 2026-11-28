@@ -1,0 +1,22 @@
+services:
+  mosquitto:
+    build: .
+    restart: unless-stopped
+    environment:
+      - MQTT_OWNER_PASS=${MQTT_OWNER_PASS:?}
+      - MQTT_BACKEND_PASS=${MQTT_BACKEND_PASS:-}
+      - MQTT_HA_PASS=${MQTT_HA_PASS:-}
+      - MQTT_MONITORS=${MQTT_MONITORS:-}
+    volumes:
+      - mosquitto-data:/mosquitto/data
+    labels:
+      - traefik.enable=true
+      # Router names are global across Coolify stacks: keep the airpo- prefix.
+      - traefik.tcp.routers.airpo-mqtt.rule=HostSNI(`airpo-mqtt.apoena.dev`)
+      - traefik.tcp.routers.airpo-mqtt.entrypoints=mqtts
+      - traefik.tcp.routers.airpo-mqtt.tls=true
+      - traefik.tcp.routers.airpo-mqtt.tls.certresolver=letsencrypt
+      - traefik.tcp.services.airpo-mqtt.loadbalancer.server.port=1883
+
+volumes:
+  mosquitto-data:

@@ -1,0 +1,22 @@
+# Topic contract: ADR 0002.
+
+user owner
+topic read airpo/#
+topic write airpo/+/command/#
+topic read homeassistant/#
+
+user backend
+topic read airpo/#
+topic write airpo/+/command/#
+
+user homeassistant
+topic read airpo/#
+topic read homeassistant/#
+topic readwrite homeassistant/status
+
+# Every other account is a Monitor whose username is its Monitor name (%u):
+# it writes only under its own prefix and reads only its own Commands.
+pattern write airpo/%u/snapshot
+pattern write airpo/%u/availability
+pattern read airpo/%u/command/#
+pattern write homeassistant/+/airpo-%u/#
