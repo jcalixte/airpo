@@ -1,0 +1,6 @@
+# In tests a panic IS the failure report. Also applies to firmware/: clippy
+# finds this file by walking up from each crate's manifest dir.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true

@@ -1,0 +1,28 @@
+# Host-side Cargo workspace: the pure crates that build and test on the host
+# with a stock toolchain (`just test`).
+#
+# `firmware` stays OUT of this workspace: it builds for
+# `riscv32imac-esp-espidf` with nightly `build-std` (see
+# firmware/.cargo/config.toml) and depends on `domain` by path.
+[workspace]
+resolver = "2"
+members = ["domain"]
+exclude = ["firmware"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+
+# A panic on the Monitor reboots it and drops the current Snapshot window.
+# Provable invariants use `expect("why")`; everything else returns a Result
+# or falls back.
+[workspace.lints.clippy]
+unwrap_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+unreachable = "warn"
+exit = "warn"
+panic_in_result_fn = "warn"
+indexing_slicing = "warn"
+string_slice = "warn"
