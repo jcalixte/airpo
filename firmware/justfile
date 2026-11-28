@@ -1,0 +1,59 @@
+# Airpo firmware (ESP32-C6). Every recipe that builds takes the Monitor name
+# and bakes monitors/<monitor>.env into the image.
+
+# Sourced when present: espup's export script provides LIBCLANG_PATH if the
+# system has no libclang for esp-idf-sys's bindgen.
+esp_env := "if [ -f ~/export-esp.sh ]; then . ~/export-esp.sh; fi;"
+elf := source_directory() + "/target/riscv32imac-esp-espidf/release/firmware"
+partition_table := source_directory() + "/partitions-ota.csv"
+
+# list recipes
+default:
+    @just --list
+
+# compile (release) for one Monitor
+build monitor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{source_directory()}}"
+    env_file="monitors/{{monitor}}.env"
+    [ -f "$env_file" ] || { echo "error: $env_file not found (copy monitors/example.env)" >&2; exit 1; }
+    set -a; . "$env_file"; set +a
+    {{esp_env}} cargo build --release
+
+# clippy over the firmware for one Monitor
+lint monitor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{source_directory()}}"
+    set -a; . "monitors/{{monitor}}.env"; set +a
+    {{esp_env}} cargo clippy --release
+
+# USB: build, flash onto the A/B OTA layout with the rollback bootloader, then monitor
+flash monitor: (build monitor)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{source_directory()}}"
+    # Newest first: the target dir keeps one esp-idf-sys-<hash> per sdkconfig
+    # ever built, and only the newest matches the image just built.
+    boot=$(ls -t target/riscv32imac-esp-espidf/release/build/esp-idf-sys-*/out/build/bootloader/bootloader.bin 2>/dev/null | head -1 || true)
+    if [ -z "${boot:-}" ]; then
+        echo "!! esp-idf bootloader.bin not found: flashing espflash's bootloader; OTA works but rollback will NOT."
+        espflash flash --monitor --baud 921600 --partition-table {{partition_table}} --flash-size 8mb {{elf}}
+    else
+        echo "Using rollback-enabled bootloader: $boot"
+        espflash flash --monitor --baud 921600 --bootloader "$boot" --partition-table {{partition_table}} --flash-size 8mb {{elf}}
+    fi
+
+# over the air: needs the `ota` Command, which comes with the MQTT slice
+ota monitor:
+    @echo "error: OTA for {{monitor}} needs the ota Command (firmware/src/mqtt.rs, rung 5). Use: just fw::flash {{monitor}}" >&2
+    @exit 1
+
+# serial monitor with decoded backtraces
+monitor:
+    espflash monitor --elf {{elf}}
+
+# detect board, print chip/MAC/flash size
+info:
+    espflash board-info

@@ -1,0 +1,4 @@
+# RISC-V (ESP32-C6) builds `std` from source: nightly + rust-src, no `espup`.
+[toolchain]
+channel = "nightly"
+components = ["rust-src"]
