@@ -429,12 +429,12 @@ Left out on purpose: PM2.5 and VOC/NOx accuracy (no reference instrument availab
 - **G1** Know at a glance when the air needs action  _W:10_
   - **F1** LED follows the **Status**  _↓ ≤ 10 s_
     - **How**: compute the **Status** on the **Monitor** every 5 s from the latest samples, with 5 % hysteresis
-      - **Component**: `status` module (thresholds: CO₂ 800/1400 ppm, PM2.5 15/35 µg/m³, VOC 150/250, NOx 20/150)
+      - **Component**: `domain::status` (thresholds: CO₂ 800/1400 ppm, PM2.5 15/35 µg/m³, VOC 150/250, NOx 20/150)
       - **Component**: onboard WS2812 on GPIO8, driven through RMT
     - **How**: e-paper screen (deferred to v2, see T5)
   - **F2** Fixed **Snapshot** interval  _→ 60 s_
     - **How**: average each **Concentration** over the window, keep the latest value of each **Index**
-      - **Component**: `snapshot` module (pure Rust, no ESP-IDF types)
+      - **Component**: `domain::snapshot`, driven by `app::Monitor`
 - **G2** Trust the numbers  _W:8_
   - **F4** CO₂ error  _↓ ≤ ±(50 ppm + 5 %)_
     - **How**: SCD41 with ASC on, BMP280 pressure fed to it, forced **Calibration** at 420 ppm through a **Command**
@@ -444,7 +444,7 @@ Left out on purpose: PM2.5 and VOC/NOx accuracy (no reference instrument availab
       - **Component**: SEN55, `settings` module (NVS)
   - **F6** No untrusted **Readings**  _↓ 0_
     - **How**: leave a **Measurement** out of the **Snapshot** while it is in **Warm-up** (PM ~1 min, VOC/NOx ~1 h)
-      - **Component**: `snapshot` module
+      - **Component**: `domain::snapshot`
 - **G3** Keep **Snapshots** at home  _W:8_
   - **F7** No third-party destinations  _↓ 0_
     - **How**: MQTT over TLS to a self-hosted broker ([ADR 0002](./docs/adr/0002-self-hosted-mqtt-json-snapshots.md))
@@ -467,7 +467,7 @@ Left out on purpose: PM2.5 and VOC/NOx accuracy (no reference instrument availab
     - **How**: 9 of 10 **Measurements**, no formaldehyde sensor; onboard LED instead of a screen
 - **G5** Learn embedded Rust  _W:6_
   - **F12** First **Snapshot** in ≤ 3 weekends
-    - **How**: Rust `std` on ESP-IDF ([ADR 0001](./docs/adr/0001-rust-std-on-esp-idf.md)); community driver crates for the sensors (`scd4x`, `sen5x-rs`, a BMP280 crate); secrets baked in at build time from `firmware/monitors/<monitor>.env`
+    - **How**: Rust `std` on ESP-IDF ([ADR 0001](./docs/adr/0001-rust-std-on-esp-idf.md)); own sensor drivers in `drivers/`, written test-first against a stub I²C bus (T10); secrets baked in at build time from `firmware/monitors/<monitor>.env`
       - **Component**: `firmware/` Cargo project
 
 ## 5. House — Goals × Functions
@@ -522,11 +522,11 @@ Left out on purpose: PM2.5 and VOC/NOx accuracy (no reference instrument availab
 
 | ID  | Component                                                        | ADR      |
 |-----|------------------------------------------------------------------|----------|
-| C1  | `domain` crate: Snapshot window, Status tracker, topics          |          |
+| C1  | `domain` + `app` crates: Snapshot window, Status tracker, topics, the Monitor loop |          |
 | C2  | SCD41 (CO₂)                                                      |          |
 | C3  | SEN55 (PM, VOC/NOx Index, temperature, humidity)                 |          |
 | C4  | BMP280 (pressure, CO₂ compensation)                              |          |
-| C5  | `sensors` module (I²C bus and drivers), written by the owner     | ADR-0001 |
+| C5  | `drivers` crate (SCD41, SEN55, BMP280, shared I²C bus), written by the owner |          |
 | C6  | `mqtt` module (TLS, Last Will, Commands), written by the owner   | ADR-0002 |
 | C7  | `wifi` module and SNTP clock                                     | ADR-0001 |
 | C8  | Status LED (`led` module, onboard WS2812)                        |          |
@@ -554,7 +554,7 @@ Strengths 9/3/1; component Σ = Σ(function Σ from §5 × strength).
 | **Σ**    | 2232 | 2025 | 1305 | 549 | 2766 | 3681 | 2229 | 810 | 729 | 2151 | 1026 | 1413 |
 | **Rank** |  3   |  6   |  8   | 12  |  2   |  1   |  4   | 10  | 11  |  5   |  9   |  7   |
 
-**Where the engineering effort goes:** the two modules the owner writes, `mqtt` (C6) and `sensors` (C5), rank first and second. The learning slices sit on the highest-leverage code, which is good for G5 but makes F12 the schedule risk: review them closely. The domain crate (C1, rank 3), `wifi` (C7, rank 4) and the broker (C10, rank 5) follow; the first two are written, the broker is not deployed yet. Placement (C12, rank 7) outranks the SEN55 itself: a well-placed cheap layout beats a careless one. The LED (C8) and OTA (C9) matter little to the goals despite being visible; don't over-polish them.
+**Where the engineering effort goes:** the two parts the owner writes, `mqtt` (C6) and `drivers` (C5), rank first and second. The learning slices sit on the highest-leverage code, which is good for G5 but makes F12 the schedule risk: review them closely. The `domain` and `app` crates (C1, rank 3), `wifi` (C7, rank 4) and the broker (C10, rank 5) follow; the first two are written, the broker is not deployed yet. Placement (C12, rank 7) outranks the SEN55 itself: a well-placed cheap layout beats a careless one. The LED (C8) and OTA (C9) matter little to the goals despite being visible; don't over-polish them.
 
 ## 8. Critical performance budget
 
@@ -581,6 +581,8 @@ Strengths 9/3/1; component Σ = Σ(function Σ from §5 × strength).
 | T7  | Secrets baked per **Monitor** over a provisioning portal | No portal to write | One image per **Monitor**; changing Wi-Fi means a USB reflash | |
 | T8  | Legacy RMT driver for the LED | A known WS2812 recipe | Deprecated API, removed in ESP-IDF 6 | |
 | T9  | 60 s averaged **Snapshot** over 10 s raw | Smooth PM, small history | Short spikes don't show in the history (the LED still reacts within 5 s) | |
+| T10 | Own SCD41 / SEN55 / BMP280 drivers over the `scd4x` / `sen5x-rs` crates | Every protocol byte tested on the host; learning test-first without flashing; one shared-bus type (`SharedI2c`) | ~400 lines to maintain; bugs those crates already fixed must be found again | |
+| T11 | Layered crates (`domain`, `hal`, `drivers`, `app`, `firmware`) over one firmware crate | The Monitor loop and the drivers are tested on the host with stubs | Five crates for a small device | |
 
 ### Tensions being watched (unresolved by design)
 

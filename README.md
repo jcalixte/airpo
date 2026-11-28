@@ -2,10 +2,23 @@
 
 A DIY indoor air-quality monitor built on an ESP32, an open, self-hosted alternative to commercial "10-in-1" monitors.
 
+## Layout
+
+```
+domain/    Measurement, Snapshot, Status, topics; the SnapshotPublisher contract
+hal/       hardware contracts in product units: Co2Sensor, AirQualitySensor, Barometer, IndicatorLight
+drivers/   SCD41, SEN55, BMP280 over a shared I²C bus (generic over embedded-hal)
+app/       the Monitor loop: sensors → Status light → a Snapshot every minute
+firmware/  the ESP32-C6 composition root: board pins, Wi-Fi, LED, MQTT, OTA
+broker/    Mosquitto on Coolify
+```
+
+`domain` ← `app` → `hal` ← `drivers`. Everything but `firmware` is tested on the host.
+
 ## Develop
 
 ```bash
-just test                 # domain crate tests (host)
+just test                 # host tests: domain, hal, drivers, app
 just fw::build salon      # firmware for the Monitor "salon" (bakes firmware/monitors/salon.env)
 just fw::flash salon      # USB flash onto the OTA layout, then serial monitor
 just fw::monitor          # serial monitor only
